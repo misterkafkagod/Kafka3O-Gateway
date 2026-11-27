@@ -3,7 +3,7 @@ package identity
 import "errors"
 
 const (
-	passwordMinRunes = 12
+	passwordMinRunes = 6
 	passwordMaxBytes = 1024
 	argonMemoryKiB   = 19 * 1024
 	argonIterations  = 2

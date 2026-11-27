@@ -8,7 +8,7 @@ existing shared-token and manual-test paths are not user authorization.
 Local passwords use Argon2id with a unique random salt. Usernames are
 case-insensitive ASCII identifiers, 1–64 characters, beginning with a letter
 or digit and containing only letters, digits, `.`, `_`, and `-`. Passwords must
-be valid UTF-8, at least 12 characters and at most 1024 bytes, and must not be
+be valid UTF-8, at least 6 characters and at most 1024 bytes, and must not be
 all whitespace.
 
 The first local global administrator is created through a single-use,

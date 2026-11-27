@@ -38,7 +38,7 @@ func TestHashLocalPasswordUsesSaltAndVerifies(t *testing.T) {
 }
 
 func TestHashLocalPasswordRejectsBadInputsAndEntropyFailures(t *testing.T) {
-	for _, password := range []string{"", "short", strings.Repeat(" ", 12), strings.Repeat("a", passwordMaxBytes+1), string([]byte{0xff})} {
+	for _, password := range []string{"", "short", strings.Repeat(" ", 6), strings.Repeat(" ", 12), strings.Repeat("a", passwordMaxBytes+1), string([]byte{0xff})} {
 		_, err := HashLocalPassword(bytes.NewReader(make([]byte, argonSaltBytes)), password)
 		if !errors.Is(err, ErrInvalidPassword) {
 			t.Errorf("invalid password: got %v", err)
