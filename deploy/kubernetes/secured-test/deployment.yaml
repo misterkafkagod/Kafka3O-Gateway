@@ -100,6 +100,11 @@ spec:
             - { name: KAFKA3O_CONSOLE_GATEWAY_CLIENT_CERT_FILE, value: /run/pki-console/tls.crt }
             - { name: KAFKA3O_CONSOLE_GATEWAY_CLIENT_KEY_FILE, value: /run/pki-console/tls.key }
             - { name: KAFKA3O_CONSOLE_BACKUP_DIR, value: /var/lib/kafka3o-console/backups }
+            # Cognito returns the browser to the forwarded front, not the Console's loopback origin.
+            - { name: KAFKA3O_CONSOLE_PUBLIC_ORIGIN, value: "http://localhost:5173" }
+          # Optional KAFKA3O_CONSOLE_COGNITO_* settings and keys; absent, only local sign-in is offered.
+          envFrom:
+            - secretRef: { name: kafka3o-console-cognito, optional: true }
           securityContext: *restricted
           volumeMounts:
             - { name: console-binary, mountPath: /opt/kafka3o/kafka3o-console, readOnly: true }

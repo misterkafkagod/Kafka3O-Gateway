@@ -21,6 +21,10 @@ func loadCognitoConfig(getenv func(string) string, origin string) (cognitoConfig
 	if !configured {
 		return cognitoConfig{}, false, nil
 	}
+	returnOrigin, err := cognitoReturnOrigin(getenv, origin)
+	if err != nil {
+		return cognitoConfig{}, false, err
+	}
 	for _, name := range []string{cognitoIssuerEnv, cognitoClientIDEnv, cognitoAuthorizationEnv, cognitoTokenEnv,
 		cognitoJWKSEnv, cognitoLogoutEnv, cognitoAuthenticationEnv, cognitoAttemptKeyEnv, cognitoRefreshKeyEnv} {
 		if values[name] == "" {
@@ -80,7 +84,7 @@ func loadCognitoConfig(getenv func(string) string, origin string) (cognitoConfig
 			Issuer: values[cognitoIssuerEnv], ClientID: values[cognitoClientIDEnv],
 			AuthorizationURL: values[cognitoAuthorizationEnv], TokenURL: values[cognitoTokenEnv], JWKSURL: values[cognitoJWKSEnv],
 		},
-		logoutURL: values[cognitoLogoutEnv], callbackURL: origin + "/auth/cognito/callback", logoutReturn: origin + "/",
+		logoutURL: values[cognitoLogoutEnv], callbackURL: returnOrigin + "/auth/cognito/callback", logoutReturn: returnOrigin + "/",
 		authentication: authentication, clientSecret: secret, attemptKey: attemptKey, refreshKey: refreshKey, roots: roots,
 	}, true, nil
 }

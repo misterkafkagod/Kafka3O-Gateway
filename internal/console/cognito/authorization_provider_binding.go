@@ -6,7 +6,7 @@ import (
 )
 
 func authorizationProviderBinding(config ProviderConfig, callbackURL string) ([32]byte, error) {
-	if !validProviderConfig(config) || !validHTTPSURL(callbackURL) {
+	if !validProviderConfig(config) || !validCallbackURL(callbackURL) {
 		return [32]byte{}, ErrInvalidAttemptConfig
 	}
 	return sha256.Sum256([]byte(strings.Join([]string{

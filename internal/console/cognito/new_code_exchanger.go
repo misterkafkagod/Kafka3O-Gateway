@@ -11,7 +11,7 @@ import (
 func NewCodeExchanger(attempts *AttemptManager, verifier *Verifier, callbackURL string,
 	authentication ClientAuthentication, clientSecret string) (*CodeExchanger, error) {
 	if attempts == nil || verifier == nil || verifier.verifier == nil || verifier.clientID == "" ||
-		!validHTTPSURL(verifier.tokenURL) || !validHTTPSURL(callbackURL) || len(clientSecret) > 4096 {
+		!validHTTPSURL(verifier.tokenURL) || !validCallbackURL(callbackURL) || len(clientSecret) > 4096 {
 		return nil, ErrCodeExchangeConfig
 	}
 	store, ok := attempts.store.(CodeExchangeStore)

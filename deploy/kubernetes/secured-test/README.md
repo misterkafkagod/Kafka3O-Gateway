@@ -72,3 +72,25 @@ inside the pod, at `/metrics` only. Scrapers send the token from the Secret
 `deploy.sh` generates that Secret on the node the first time and never prints
 it. Kafka B has no metrics listener. Without a Prometheus server on EKS-D, the
 endpoint is checked with `curl` through a port-forward.
+
+## Cognito sign-in (M24)
+
+Cognito is off until the optional Secret `kafka3o-console-cognito` exists. The
+Console reads every `KAFKA3O_CONSOLE_COGNITO_*` setting from it, and Cognito
+returns the browser to `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`, the forwarded front at
+`http://localhost:5173`.
+
+1. On the User Pool's confidential app client (authorization code grant,
+   `openid` scope), add the callback URL
+   `http://localhost:5173/auth/cognito/callback` and the sign-out URL
+   `http://localhost:5173/`.
+2. Run `configure-cognito.sh <region> <user-pool-id> <app-client-id>
+   <managed-login-domain-url>` and type the app-client secret when asked. It
+   keeps existing encryption keys or generates new ones, and prints no secret.
+3. `kubectl -n kafka3o-test-clusters rollout restart deploy/kafka3o-manual`;
+   the Console logs `Cognito sign-in available` once discovery succeeds.
+4. As a global ADMIN, map a Cognito group (for example `kafka3o-viewers`) to a
+   role in Administration; a Cognito user with no mapped group gets no access.
+
+Deleting the Secret and restarting turns Cognito off again; local sign-in is
+unaffected throughout.
