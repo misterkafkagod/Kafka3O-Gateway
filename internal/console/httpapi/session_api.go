@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"sync/atomic"
+	"time"
 
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/gatewayproxy"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/identity"
@@ -45,7 +46,12 @@ type SessionAPI struct {
 	localGrants    LocalSessionGrants
 	forwarder      gatewayproxy.ForwardRequest
 	audit          AuditStore
-	sessions       Sessions
+	// Emergency modes are mounted only by EnableEmergencyModes.
+	emergencyModes  EmergencyModeStore
+	reauthenticate  identity.AuthenticateLocal
+	emergencyRandom io.Reader
+	emergencyNow    func() time.Time
+	sessions        Sessions
 	csrf           *session.CSRFVerifier
 	expectedHost   string
 	markerRandom   io.Reader

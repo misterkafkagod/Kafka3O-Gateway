@@ -21,6 +21,7 @@ type consumeDelegation struct {
 	store        Store
 	grants       SessionGrants
 	environments Environments
+	emergencies  EmergencyModes
 	protector    ProtectorSource
 	random       io.Reader
 	now          func() time.Time
@@ -28,12 +29,13 @@ type consumeDelegation struct {
 
 // NewConsumeDelegation builds the policy decision. protector may be nil, or return nil until Cognito discovery
 // succeeds; Cognito sessions then fail closed while local sessions are unaffected.
-func NewConsumeDelegation(store Store, grants SessionGrants, environments Environments, protector ProtectorSource,
-	random io.Reader, now func() time.Time) (ConsumeDelegation, error) {
-	if store == nil || grants == nil || environments == nil || random == nil || now == nil {
+func NewConsumeDelegation(store Store, grants SessionGrants, environments Environments, emergencies EmergencyModes,
+	protector ProtectorSource, random io.Reader, now func() time.Time) (ConsumeDelegation, error) {
+	if store == nil || grants == nil || environments == nil || emergencies == nil || random == nil || now == nil {
 		return nil, ErrConfig
 	}
-	return consumeDelegation{store: store, grants: grants, environments: environments, protector: protector, random: random, now: now}, nil
+	return consumeDelegation{store: store, grants: grants, environments: environments, emergencies: emergencies,
+		protector: protector, random: random, now: now}, nil
 }
 
 // Execute consumes the delegation (single use, even when denied) and then evaluates current policy for the
@@ -56,7 +58,7 @@ func (c consumeDelegation) Execute(ctx context.Context, request ConsumeRequest) 
 	}
 	record := DecisionRecord{
 		OperationID: operationID, OccurredAt: now, ActorID: consumed.AccountID, Source: consumed.Source,
-		ClusterID: request.CallerClusterID, Action: request.Action, Resource: consumed.Resource, Reason: consumed.Reason,
+		ClusterID: request.CallerClusterID, Action: request.Action, Resource: consumed.Resource,
 	}
 	decision := Decision{OperationID: operationID, ActorID: consumed.AccountID, Source: consumed.Source}
 	if consumed.ClusterID != request.CallerClusterID || consumed.Action != request.Action ||
@@ -92,8 +94,21 @@ func (c consumeDelegation) Execute(ctx context.Context, request ConsumeRequest) 
 		return decision, errors.Join(ErrPolicyUnavailable, err)
 	}
 	record.Environment = environment
+	// A Production change is permitted only inside the session's active emergency mode on this cluster, checked
+	// now rather than when the request was minted; the mode's reason is the change reason that policy requires.
+	reason := ""
+	if environment == authorization.EnvironmentProduction && authorization.IsKafkaMutation(consumed.Action) {
+		mode, active, err := c.emergencies.ActiveEmergencyMode(ctx, consumed.SessionID, consumed.ClusterID, now)
+		if err != nil {
+			return decision, errors.Join(ErrPolicyUnavailable, err)
+		}
+		if active {
+			reason = mode.Reason
+		}
+	}
+	record.Reason = reason
 	policy, err := authorization.EvaluatePolicy(authorization.PolicyRequest{
-		Grants: grants, ClusterID: consumed.ClusterID, Environment: environment, Action: consumed.Action, ChangeReason: consumed.Reason,
+		Grants: grants, ClusterID: consumed.ClusterID, Environment: environment, Action: consumed.Action, ChangeReason: reason,
 	})
 	if err != nil {
 		return decision, errors.Join(ErrPolicyUnavailable, err)

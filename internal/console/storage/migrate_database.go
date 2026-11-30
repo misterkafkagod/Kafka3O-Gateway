@@ -22,7 +22,7 @@ func migrateDatabase(ctx context.Context, db *sql.DB) (result error) {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read database schema version: %w", err)
 	}
-	if version > 13 {
+	if version > 14 {
 		return ErrUnsupportedSchema
 	}
 	if version == 0 {
@@ -281,6 +281,26 @@ CREATE INDEX gateway_delegations_expiry ON gateway_delegations(expires_at_ns);
 PRAGMA user_version = 13;`
 		if _, err := tx.ExecContext(ctx, gatewayDelegations); err != nil {
 			return fmt.Errorf("apply gateway delegation schema: %w", err)
+		}
+		version = 13
+	}
+	if version == 13 {
+		// A mode lasts exactly 30 minutes (emergency.Lifetime) and is never extended; ended_at_ns ends it early.
+		const emergencyModes = `
+CREATE TABLE emergency_modes (
+    id TEXT PRIMARY KEY NOT NULL CHECK (length(id) BETWEEN 1 AND 128),
+    session_id TEXT NOT NULL REFERENCES console_sessions(id),
+    cluster_id TEXT NOT NULL CHECK (length(cluster_id) BETWEEN 1 AND 128),
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 512),
+    method TEXT NOT NULL CHECK (method IN ('password', 'cognito')),
+    started_at_ns INTEGER NOT NULL,
+    expires_at_ns INTEGER NOT NULL CHECK (expires_at_ns - started_at_ns = 1800000000000),
+    ended_at_ns INTEGER CHECK (ended_at_ns IS NULL OR ended_at_ns >= started_at_ns)
+);
+CREATE INDEX emergency_modes_session_cluster ON emergency_modes(session_id, cluster_id);
+PRAGMA user_version = 14;`
+		if _, err := tx.ExecContext(ctx, emergencyModes); err != nil {
+			return fmt.Errorf("apply emergency mode schema: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {

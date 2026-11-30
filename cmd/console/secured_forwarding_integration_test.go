@@ -45,7 +45,7 @@ func TestSecuredForwardingEndToEnd(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	consume, _ := delegation.NewConsumeDelegation(db, db, db, nil, rand.Reader, time.Now)
+	consume, _ := delegation.NewConsumeDelegation(db, db, db, db, nil, rand.Reader, time.Now)
 	outcome, _ := delegation.NewRecordOutcome(db, time.Now)
 	policyHandler, _ := policyapi.NewHandler(consume, outcome, db, logger)
 	policy := httptest.NewUnstartedServer(policyHandler)
@@ -201,20 +201,70 @@ func TestSecuredForwardingEndToEnd(t *testing.T) {
 			}
 		})
 	}
-	// Production: ADMIN needs a reason, which is audited; OPERATOR stays denied even with one.
+	// Production: ADMIN needs emergency mode, enabled with the password again; its reason is audited with each
+	// change. A per-change reason header is refused, and OPERATOR can neither enable it nor change Production.
+	const prodProduce = "/api/clusters/prod/gateway/api/v1/topics/orders/messages"
 	before := kafkaCalls()
-	if status, body, _ := send(users["admin"], "POST", "/api/clusters/prod/gateway/api/v1/topics/orders/messages", produce); status != 403 ||
-		!strings.Contains(body, "change_reason_required") || kafkaCalls() != before {
-		t.Fatalf("Production ADMIN write without a reason = %d %s", status, body)
+	if status, body, _ := send(users["admin"], "POST", prodProduce, produce); status != 403 ||
+		!strings.Contains(body, "emergency_mode_required") || kafkaCalls() != before {
+		t.Fatalf("Production ADMIN write without emergency mode = %d %s", status, body)
 	}
 	reason = "Incident 42 hotfix"
-	if status, body, _ := send(users["operator"], "POST", "/api/clusters/prod/gateway/api/v1/topics/orders/messages", produce); status != 403 || kafkaCalls() != before {
-		t.Fatalf("Production OPERATOR write with a reason = %d %s", status, body)
-	}
-	if status, body, _ := send(users["admin"], "POST", "/api/clusters/prod/gateway/api/v1/topics/orders/messages", produce); status != 200 || kafkaCalls() != before+1 {
-		t.Fatalf("Production ADMIN write with a reason = %d %s", status, body)
+	if status, body, _ := send(users["admin"], "POST", prodProduce, produce); status != 400 ||
+		!strings.Contains(body, "invalid_change_reason") || kafkaCalls() != before {
+		t.Fatalf("Production ADMIN write with a per-change reason = %d %s", status, body)
 	}
 	reason = ""
+	enable := func(user, cluster, password string) (int, string) {
+		t.Helper()
+		status, body, _ := send(users[user], "POST", "/api/clusters/"+cluster+"/emergency",
+			`{"reason":"Incident 42 hotfix","password":"`+password+`"}`)
+		return status, body
+	}
+	for _, tt := range []struct {
+		name, user, cluster, password, code string
+		status                              int
+	}{
+		{"wrong password", "admin", "prod", "wrong passphrase", "authentication_failed", 403},
+		{"operator", "operator", "prod", "replacement passphrase", "production_admin_required", 403},
+		{"non-production", "admin", "dev", "replacement passphrase", "not_production", 409},
+		{"unknown cluster", "admin", "nope", "replacement passphrase", "cluster_not_found", 404},
+	} {
+		if status, body := enable(tt.user, tt.cluster, tt.password); status != tt.status || !strings.Contains(body, `"code":"`+tt.code+`"`) {
+			t.Fatalf("%s: enable = %d %s", tt.name, status, body)
+		}
+	}
+	if status, body, _ := send(users["admin"], "POST", "/api/clusters/prod/emergency", `{"reason":" padded","password":"replacement passphrase"}`); status != 400 ||
+		!strings.Contains(body, "invalid_change_reason") {
+		t.Fatalf("enable with an invalid reason = %d %s", status, body)
+	}
+	if status, body := enable("admin", "prod", "replacement passphrase"); status != 201 || !strings.Contains(body, `"expiresAt":"`) {
+		t.Fatalf("enable = %d %s", status, body)
+	}
+	if status, body := enable("admin", "prod", "replacement passphrase"); status != 409 || !strings.Contains(body, "emergency_mode_active") {
+		t.Fatalf("second enable = %d %s", status, body)
+	}
+	if status, body, _ := send(users["admin"], "GET", "/api/clusters", ""); status != 200 ||
+		!strings.Contains(body, `"emergency":{"clusterId":"prod","reason":"Incident 42 hotfix","expiresAt":"`) ||
+		!strings.Contains(body, `"id":"dev","name":"Dev","environment":"NON_PRODUCTION","effectiveRole":"ADMIN","emergency":null`) {
+		t.Fatalf("clusters in emergency mode = %d %s", status, body)
+	}
+	if status, body, _ := send(users["operator"], "POST", prodProduce, produce); status != 403 || kafkaCalls() != before {
+		t.Fatalf("Production OPERATOR write = %d %s", status, body)
+	}
+	if status, body, _ := send(users["admin"], "POST", prodProduce, produce); status != 200 || kafkaCalls() != before+1 {
+		t.Fatalf("Production ADMIN write in emergency mode = %d %s", status, body)
+	}
+	if status, body, _ := send(users["admin"], "DELETE", "/api/clusters/prod/emergency", ""); status != 204 {
+		t.Fatalf("end emergency mode = %d %s", status, body)
+	}
+	if status, body, _ := send(users["admin"], "DELETE", "/api/clusters/prod/emergency", ""); status != 404 || !strings.Contains(body, "emergency_mode_inactive") {
+		t.Fatalf("end emergency mode again = %d %s", status, body)
+	}
+	if status, body, _ := send(users["admin"], "POST", prodProduce, produce); status != 403 ||
+		!strings.Contains(body, "emergency_mode_required") || kafkaCalls() != before+1 {
+		t.Fatalf("Production ADMIN write after ending emergency mode = %d %s", status, body)
+	}
 	events, err := db.ListAuditEvents(ctx, storage.AuditFilter{ClusterID: "prod", Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
@@ -227,6 +277,17 @@ func TestSecuredForwardingEndToEnd(t *testing.T) {
 	}
 	if !audited {
 		t.Fatal("the Production change reason was not audited with the allowed decision")
+	}
+	emergencyEvents := map[string]int{}
+	for _, event := range events {
+		if strings.HasPrefix(event.Action, "console.emergency.") {
+			emergencyEvents[event.Action+" "+event.Decision+" "+event.Reason]++
+		}
+	}
+	if emergencyEvents["console.emergency.enable allowed Incident 42 hotfix"] != 1 || emergencyEvents["console.emergency.end allowed Incident 42 hotfix"] != 1 ||
+		emergencyEvents["console.emergency.enable denied:authentication_failed Incident 42 hotfix"] != 1 ||
+		emergencyEvents["console.emergency.enable denied:production_admin_required Incident 42 hotfix"] != 1 || len(emergencyEvents) != 4 {
+		t.Fatalf("emergency mode audit = %v", emergencyEvents)
 	}
 	// Each allowed mutation has a correlated outcome, permitted reads left no audit events, nothing is unresolved.
 	all, err := db.ListAuditEvents(ctx, storage.AuditFilter{Global: true, Limit: 1000})

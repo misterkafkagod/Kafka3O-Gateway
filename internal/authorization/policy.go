@@ -77,10 +77,12 @@ type PolicyRequest struct {
 type Denial string
 
 const (
-	DenialInsufficientRole Denial = "insufficient_role"
-	DenialUnclassified     Denial = "environment_unclassified"
-	DenialProductionAdmin  Denial = "production_admin_required"
-	DenialReasonRequired   Denial = "change_reason_required"
+	DenialInsufficientRole  Denial = "insufficient_role"
+	DenialUnclassified      Denial = "environment_unclassified"
+	DenialProductionAdmin   Denial = "production_admin_required"
+	// DenialEmergencyRequired is a Production ADMIN mutation without an active emergency mode; the Console
+	// passes the active mode's reason as ChangeReason.
+	DenialEmergencyRequired Denial = "emergency_mode_required"
 )
 
 type Decision struct {

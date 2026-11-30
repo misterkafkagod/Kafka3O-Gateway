@@ -85,6 +85,9 @@ func newSessionHandler(db *storage.Database, origin string, logger *slog.Logger)
 	if err := api.EnableGatewayForwarding(db, manager); err != nil {
 		return nil, err
 	}
+	if err := api.EnableEmergencyModes(db, authenticator, rand.Reader, time.Now); err != nil {
+		return nil, err
+	}
 	if err := api.EnableAuditInvestigation(auditStore{db: db}); err != nil {
 		return nil, err
 	}

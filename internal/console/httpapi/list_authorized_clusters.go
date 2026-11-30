@@ -12,7 +12,7 @@ import (
 // listAuthorizedClusters returns the active clusters the session may currently read, with the authoritative
 // environment and effective role; Gateway addresses are never exposed to the browser.
 func (a *SessionAPI) listAuthorizedClusters(w http.ResponseWriter, r *http.Request) {
-	_, token, binding, ok := a.authorizeSession(w, r, session.AccessNormal, false)
+	principal, token, binding, ok := a.authorizeSession(w, r, session.AccessNormal, false)
 	if !ok {
 		return
 	}
@@ -25,6 +25,19 @@ func (a *SessionAPI) listAuthorizedClusters(w http.ResponseWriter, r *http.Reque
 		a.logger.Error("Console cluster registry unavailable", "error_type", fmt.Sprintf("%T", err))
 		a.writeProblem(w, http.StatusServiceUnavailable, "clusters_unavailable", "Clusters are unavailable")
 		return
+	}
+	modes := map[string]*emergencyModeResponse{}
+	if a.emergencyModes != nil {
+		active, err := a.emergencyModes.ActiveEmergencyModes(r.Context(), principal.SessionID, a.emergencyNow())
+		if err != nil {
+			a.logger.Error("Console emergency modes unavailable", "error_type", fmt.Sprintf("%T", err))
+			a.writeProblem(w, http.StatusServiceUnavailable, "clusters_unavailable", "Clusters are unavailable")
+			return
+		}
+		for _, mode := range active {
+			modes[mode.ClusterID] = &emergencyModeResponse{ClusterID: mode.ClusterID, Reason: mode.Reason,
+				ExpiresAt: mode.ExpiresAt.UTC().Format("2006-01-02T15:04:05.000Z07:00")}
+		}
 	}
 	authorized := make([]authorizedClusterResponse, 0, len(clusters))
 	for _, cluster := range clusters {
@@ -45,7 +58,7 @@ func (a *SessionAPI) listAuthorizedClusters(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if role != authorization.RoleNone {
-			authorized = append(authorized, authorizedClusterResponse{cluster.ID, cluster.Name, cluster.Environment, role})
+			authorized = append(authorized, authorizedClusterResponse{cluster.ID, cluster.Name, cluster.Environment, role, modes[cluster.ID]})
 		}
 	}
 	a.writeJSON(w, http.StatusOK, "application/json", struct {

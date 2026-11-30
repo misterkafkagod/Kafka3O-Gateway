@@ -36,7 +36,7 @@ UPDATE registered_clusters SET environment = 'PRODUCTION' WHERE id = 'prod'`); e
 	if err != nil {
 		t.Fatal(err)
 	}
-	consume, err := delegation.NewConsumeDelegation(f.db, f.db, f.db, nil, rand.Reader, now)
+	consume, err := delegation.NewConsumeDelegation(f.db, f.db, f.db, f.db, nil, rand.Reader, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestDelegationDecisionsFollowRolesAndClassification(t *testing.T) {
 		{"operator produces non-production", operator.Principal.SessionID, "dev", authorization.ActionProduceMessage, true, ""},
 		{"operator cannot produce production", operator.Principal.SessionID, "prod", authorization.ActionProduceMessage, false, authorization.DenialProductionAdmin},
 		{"operator cannot produce unclassified", operator.Principal.SessionID, "new", authorization.ActionProduceMessage, false, authorization.DenialUnclassified},
-		{"production admin still needs a reason", clusterAdmin.Principal.SessionID, "prod", authorization.ActionDeleteTopic, false, authorization.DenialReasonRequired},
+		{"production admin needs emergency mode", clusterAdmin.Principal.SessionID, "prod", authorization.ActionDeleteTopic, false, authorization.DenialEmergencyRequired},
 		{"cluster admin reads only its cluster", clusterAdmin.Principal.SessionID, "dev", authorization.ActionListTopics, false, authorization.DenialInsufficientRole},
 		{"no grant", nobody.Principal.SessionID, "dev", authorization.ActionListTopics, false, authorization.DenialInsufficientRole},
 	} {
@@ -100,7 +100,7 @@ func TestDelegationDecisionsFollowRolesAndClassification(t *testing.T) {
 	}
 	// The permitted read of prod is not audited; the two prod denials are.
 	if len(production) != 2 || production[0].Decision != "denied:production_admin_required" || production[0].Environment != "PRODUCTION" ||
-		production[0].Outcome != AuditDenied || production[1].Decision != "denied:change_reason_required" {
+		production[0].Outcome != AuditDenied || production[1].Decision != "denied:emergency_mode_required" {
 		t.Fatalf("production decisions audit = %+v", production)
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/authorization"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/cognito"
+	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/emergency"
 )
 
 // Lifetime bounds queueing between minting and the Gateway's consume call; it never permits a retry.
@@ -83,6 +84,11 @@ type ProtectorSource func() *cognito.RefreshTokenProtector
 
 type Environments interface {
 	ClusterEnvironment(ctx context.Context, clusterID string) (authorization.Environment, error)
+}
+
+// EmergencyModes reports a session's active Production emergency mode on a cluster at a given time.
+type EmergencyModes interface {
+	ActiveEmergencyMode(ctx context.Context, sessionID, clusterID string, at time.Time) (emergency.Mode, bool, error)
 }
 
 var (

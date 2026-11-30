@@ -46,7 +46,7 @@ func EvaluatePolicy(request PolicyRequest) (Decision, error) {
 				return decision, nil
 			}
 			if strings.TrimSpace(request.ChangeReason) == "" {
-				decision.Denial = DenialReasonRequired
+				decision.Denial = DenialEmergencyRequired
 				return decision, nil
 			}
 			decision.Allowed = true

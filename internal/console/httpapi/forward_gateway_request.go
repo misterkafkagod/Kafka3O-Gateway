@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/gatewayproxy"
-	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/identity"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/session"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/gatewayauth"
 )
@@ -29,15 +28,10 @@ func (a *SessionAPI) forwardGatewayRequest(w http.ResponseWriter, r *http.Reques
 		a.writeProblem(w, http.StatusNotFound, "not_found", "Unknown Gateway route")
 		return
 	}
-	// A Production change reason travels only to the Console, which binds it into the delegation.
-	reasons := r.Header.Values("X-Kafka3O-Change-Reason")
-	reason := ""
-	if len(reasons) > 0 {
-		if !mutation || len(reasons) != 1 || identity.ValidateChangeReason(reasons[0]) != nil {
-			a.writeProblem(w, http.StatusBadRequest, "invalid_change_reason", "Invalid change reason")
-			return
-		}
-		reason = reasons[0]
+	// Production changes take their reason from the session's emergency mode (F72), never from the request.
+	if len(r.Header.Values("X-Kafka3O-Change-Reason")) > 0 {
+		a.writeProblem(w, http.StatusBadRequest, "invalid_change_reason", "Production changes need emergency mode; a per-change reason is not accepted")
+		return
 	}
 	query := r.URL.Query()
 	for _, values := range query {
@@ -77,7 +71,7 @@ func (a *SessionAPI) forwardGatewayRequest(w http.ResponseWriter, r *http.Reques
 	}
 	response, err := a.forwarder.Execute(r.Context(), gatewayproxy.Request{
 		SessionID: principal.SessionID, ClusterID: clusterID, GatewayURL: gatewayURL, Method: r.Method,
-		EscapedPath: path, Query: query, Body: body, Action: route.Action, Reason: reason,
+		EscapedPath: path, Query: query, Body: body, Action: route.Action,
 	})
 	switch {
 	case errors.Is(err, gatewayproxy.ErrOutcomeUnknown):

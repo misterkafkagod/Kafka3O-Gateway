@@ -24,7 +24,7 @@ UPDATE registered_clusters SET environment = 'PRODUCTION' WHERE id = 'prod'`); e
 		t.Fatal(err)
 	}
 	var published *cognito.RefreshTokenProtector
-	consume, err := delegation.NewConsumeDelegation(f.db, f.db, f.db, func() *cognito.RefreshTokenProtector { return published }, rand.Reader, f.clock)
+	consume, err := delegation.NewConsumeDelegation(f.db, f.db, f.db, f.db, func() *cognito.RefreshTokenProtector { return published }, rand.Reader, f.clock)
 	if err != nil {
 		t.Fatal(err)
 	}

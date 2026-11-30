@@ -103,7 +103,7 @@ func TestGatewayForwardingRouteChecksAndMapsOutcomes(t *testing.T) {
 	}
 }
 
-func TestGatewayForwardingBindsOnlyValidMutationReasons(t *testing.T) {
+func TestGatewayForwardingRefusesPerChangeReasons(t *testing.T) {
 	c := newTestConsole(t)
 	enableTestClusterAdministration(t, c)
 	manager, _ := session.NewManager(c.db, rand.Reader, time.Now, session.DefaultIdleLifetime, session.DefaultAbsoluteLifetime)
@@ -136,15 +136,13 @@ func TestGatewayForwardingBindsOnlyValidMutationReasons(t *testing.T) {
 		return response.StatusCode
 	}
 	produce := "/api/clusters/prod/gateway/api/v1/topics/orders/messages"
-	if status := send("POST", produce, "Incident 42 hotfix"); status != 200 || forwarder.requests[len(forwarder.requests)-1].Reason != "Incident 42 hotfix" {
-		t.Fatalf("reasoned write status=%d forwarded=%+v", status, forwarder.requests)
-	}
+	// Production changes take their reason from emergency mode (F72); a per-change reason header is never forwarded.
 	before := len(forwarder.requests)
 	for _, tt := range []struct {
 		method  string
 		reasons []string
 	}{
-		{"GET", []string{"reads need no reason"}}, {"POST", []string{"a", "b"}},
+		{"POST", []string{"Incident 42 hotfix"}}, {"GET", []string{"reads need no reason"}}, {"POST", []string{"a", "b"}},
 		{"POST", []string{strings.Repeat("r", 513)}},
 	} {
 		path := produce
@@ -156,7 +154,7 @@ func TestGatewayForwardingBindsOnlyValidMutationReasons(t *testing.T) {
 		}
 	}
 	if len(forwarder.requests) != before {
-		t.Fatal("an invalid reason was forwarded")
+		t.Fatal("a per-change reason was forwarded")
 	}
 	if status := send("POST", produce); status != 200 || forwarder.requests[len(forwarder.requests)-1].Reason != "" {
 		t.Fatal("a write without a reason was not forwarded unchanged")

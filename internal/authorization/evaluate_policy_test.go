@@ -35,7 +35,7 @@ func TestEvaluatePolicyKafkaActionMatrix(t *testing.T) {
 		{name: "operator production", role: RoleOperator, environment: EnvironmentProduction, read: true, denial: DenialProductionAdmin},
 		{name: "admin development", role: RoleAdmin, environment: EnvironmentNonProduction, read: true, write: true},
 		{name: "admin production with reason", role: RoleAdmin, environment: EnvironmentProduction, reason: "approved change", read: true, write: true},
-		{name: "admin production without reason", role: RoleAdmin, environment: EnvironmentProduction, reason: " \t ", read: true, denial: DenialReasonRequired},
+		{name: "admin production without emergency mode", role: RoleAdmin, environment: EnvironmentProduction, reason: " \t ", read: true, denial: DenialEmergencyRequired},
 		{name: "operator unclassified", role: RoleOperator, environment: EnvironmentUnclassified, read: true, denial: DenialUnclassified},
 		{name: "admin unclassified", role: RoleAdmin, environment: EnvironmentUnclassified, reason: "approved", read: true, denial: DenialUnclassified},
 	} {

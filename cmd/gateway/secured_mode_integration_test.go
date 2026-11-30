@@ -118,7 +118,7 @@ func TestSecuredModeEndToEndEnforcementBeforeKafka(t *testing.T) {
 	consoleIdentity := ca.Issue(t, "console", servicetls.ConsoleURI, time.Now().Add(time.Hour))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	consume, err := delegation.NewConsumeDelegation(console.db, console.db, console.db, nil, rand.Reader, time.Now)
+	consume, err := delegation.NewConsumeDelegation(console.db, console.db, console.db, console.db, nil, rand.Reader, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

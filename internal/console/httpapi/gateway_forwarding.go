@@ -23,4 +23,6 @@ type authorizedClusterResponse struct {
 	Name          string                    `json:"name"`
 	Environment   authorization.Environment `json:"environment"`
 	EffectiveRole authorization.Role        `json:"effectiveRole"`
+	// Emergency is this session's active Production emergency mode on the cluster, or null.
+	Emergency *emergencyModeResponse `json:"emergency"`
 }
