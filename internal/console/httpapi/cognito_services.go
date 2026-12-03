@@ -17,6 +17,8 @@ type CognitoAttempts interface {
 // CognitoExchanger builds the provider authorization URL and exchanges a bound code once.
 type CognitoExchanger interface {
 	BrowserAuthorizationURL(start cognito.AuthorizationStart) (string, error)
+	// BrowserReauthenticationURL also sends prompt=login, so Cognito asks for the credentials again (F72-B3).
+	BrowserReauthenticationURL(start cognito.AuthorizationStart) (string, error)
 	ExchangeBoundAuthorizationCode(ctx context.Context, attempt cognito.ConsumedAuthorization, code string, browserHash [32]byte) (cognito.CodeExchangeResult, error)
 }
 

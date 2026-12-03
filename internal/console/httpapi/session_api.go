@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/emergency"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/gatewayproxy"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/identity"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/session"
@@ -51,6 +52,8 @@ type SessionAPI struct {
 	reauthenticate  identity.AuthenticateLocal
 	emergencyRandom io.Reader
 	emergencyNow    func() time.Time
+	// reauthentications are Cognito sign-ins started to enable emergency mode.
+	reauthentications emergency.PendingReauthentications
 	sessions        Sessions
 	csrf           *session.CSRFVerifier
 	expectedHost   string

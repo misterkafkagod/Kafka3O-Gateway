@@ -15,6 +15,8 @@ type EmergencyModeStore interface {
 	EndEmergencyMode(ctx context.Context, end emergency.End) error
 	ActiveEmergencyModes(ctx context.Context, sessionID string, at time.Time) ([]emergency.Mode, error)
 	RecordEmergencyDenial(ctx context.Context, denial emergency.Denial) error
+	// SessionCognitoIdentity is the Cognito issuer and subject a session signed in with.
+	SessionCognitoIdentity(ctx context.Context, sessionID string) (string, string, error)
 }
 
 // EnableEmergencyModes mounts the Production emergency mode routes and adds each cluster's active mode to the
@@ -28,5 +30,7 @@ func (a *SessionAPI) EnableEmergencyModes(modes EmergencyModeStore, reauthentica
 	a.emergencyModes, a.reauthenticate, a.emergencyRandom, a.emergencyNow = modes, reauthenticate, random, now
 	a.mux.HandleFunc("POST /api/clusters/{clusterID}/emergency", a.startEmergencyMode)
 	a.mux.HandleFunc("DELETE /api/clusters/{clusterID}/emergency", a.stopEmergencyMode)
+	a.mux.HandleFunc("POST /api/clusters/{clusterID}/emergency/cognito/start", a.startEmergencyCognito)
+	a.mux.HandleFunc("POST /api/clusters/{clusterID}/emergency/cognito/callback", a.completeEmergencyCognito)
 	return nil
 }

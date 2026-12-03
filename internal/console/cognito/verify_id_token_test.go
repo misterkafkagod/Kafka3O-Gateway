@@ -211,6 +211,10 @@ func TestCognitoVerifyIDTokenRejectsUntrustedClaimsAndSignatures(t *testing.T) {
 			c["iat"] = now.Add(2 * time.Minute).Unix()
 			c["exp"] = now.Add(time.Minute).Unix()
 		}, key, "RS256"},
+		{"future auth_time", func(c map[string]any) { c["auth_time"] = now.Add(6 * time.Minute).Unix() }, key, "RS256"},
+		{"zero auth_time", func(c map[string]any) { c["auth_time"] = 0 }, key, "RS256"},
+		{"text auth_time", func(c map[string]any) { c["auth_time"] = "1700000000" }, key, "RS256"},
+		{"null auth_time", func(c map[string]any) { c["auth_time"] = nil }, key, "RS256"},
 		{"wrong authorized party", func(c map[string]any) { c["azp"] = "other-client" }, key, "RS256"},
 		{"multiple audiences without authorized party", func(c map[string]any) { c["aud"] = []string{fixture.config.ClientID, "another-client"} }, key, "RS256"},
 		{"forged signature", func(map[string]any) {}, other, "RS256"},
@@ -236,6 +240,16 @@ func TestCognitoVerifyIDTokenRejectsUntrustedClaimsAndSignatures(t *testing.T) {
 	identity, err := verifier.VerifyIDToken(context.Background(), signFixtureToken(t, key, "RS256", claims), nonce)
 	if err != nil || len(identity.Groups) != 0 {
 		t.Fatalf("valid multi-audience token without groups was rejected: %v", err)
+	}
+	// auth_time is optional; when present it is when the user last entered their credentials (emergency mode, F72).
+	if got.AuthTime != (time.Time{}) {
+		t.Fatal("a token without auth_time reported one")
+	}
+	claims = cognitoFixtureClaims(fixture.config, now)
+	claims["auth_time"] = now.Add(-90 * time.Second).Unix()
+	identity, err = verifier.VerifyIDToken(context.Background(), signFixtureToken(t, key, "RS256", claims), nonce)
+	if err != nil || !identity.AuthTime.Equal(now.Add(-90*time.Second)) || identity.AuthTime.Location() != time.UTC {
+		t.Fatalf("auth_time was not reported: %v %v", identity.AuthTime, err)
 	}
 	claims = cognitoFixtureClaims(fixture.config, now)
 	claims["sub"] = strings.Repeat("x", 255)

@@ -32,6 +32,7 @@ func (v *Verifier) verifyIdentityToken(ctx context.Context, rawToken string) (Ve
 		AuthorizedParty string          `json:"azp"`
 		Groups          json.RawMessage `json:"cognito:groups"`
 		Nonce           json.RawMessage `json:"nonce"`
+		AuthTime        json.RawMessage `json:"auth_time"`
 	}
 	now := v.now()
 	if err := token.Claims(&claims); err != nil || token.Issuer != v.issuer ||
@@ -56,12 +57,24 @@ func (v *Verifier) verifyIdentityToken(ctx context.Context, rawToken string) (Ve
 			}
 		}
 	}
+	// auth_time is optional; when present it must be a positive NumericDate that is not in the future.
+	var authTime time.Time
+	if claims.AuthTime != nil {
+		var seconds float64
+		if json.Unmarshal(claims.AuthTime, &seconds) != nil || seconds <= 0 || seconds > 1e11 {
+			return VerifiedIdentity{}, "", false, ErrInvalidIDToken
+		}
+		authTime = time.Unix(0, int64(seconds*1e9)).UTC()
+		if authTime.After(now.Add(5 * time.Minute)) {
+			return VerifiedIdentity{}, "", false, ErrInvalidIDToken
+		}
+	}
 	var nonce string
 	if claims.Nonce != nil && (json.Unmarshal(claims.Nonce, &nonce) != nil || nonce == "") {
 		return VerifiedIdentity{}, "", false, ErrInvalidIDToken
 	}
 	return VerifiedIdentity{
 		Issuer: token.Issuer, Subject: token.Subject, Audience: token.Audience,
-		Groups: groups, IssuedAt: token.IssuedAt.UTC(), ExpiresAt: token.Expiry.UTC(),
+		Groups: groups, IssuedAt: token.IssuedAt.UTC(), ExpiresAt: token.Expiry.UTC(), AuthTime: authTime,
 	}, nonce, claims.Nonce != nil, nil
 }

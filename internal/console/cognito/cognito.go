@@ -28,6 +28,8 @@ type VerifiedIdentity struct {
 	Groups    []string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
+	// AuthTime is when the user last entered their credentials at Cognito (auth_time); zero when the token has none.
+	AuthTime time.Time
 }
 
 type Verifier struct {

@@ -219,7 +219,7 @@ Two things can get in the way:
    enters a reason and confirms with their password.
    - Emergency mode lasts 30 minutes, and the reason is recorded in the audit with every change made during it.
    - There is nothing to configure for it.
-   - Cognito administrators can't enable it yet; that comes with phase P132.
+   - A Cognito administrator confirms by signing in again at Cognito, which always asks for the password (`prompt=login`).
 3. **Create local accounts** and give them roles: VIEWER, OPERATOR or ADMIN, for all clusters or for one.
 4. **Map Cognito groups** to roles, if you set up Cognito.
 

@@ -50,6 +50,9 @@ type syntheticCognitoProvider struct {
 type syntheticGrant struct {
 	nonce, challenge, redirect string
 	groups                     []string
+	// subject and authAge override the signed-in user and how long ago they entered their credentials.
+	subject string
+	authAge time.Duration
 }
 
 func newSyntheticCognitoProvider(t *testing.T) *syntheticCognitoProvider {
@@ -187,8 +190,8 @@ func (p *syntheticCognitoProvider) token(w http.ResponseWriter, r *http.Request)
 		issuedAt = time.Now().Add(-time.Duration(p.issuedAge.Load()))
 	}
 	claims := map[string]any{
-		"iss": p.server.URL + "/pool", "sub": "synthetic|subject", "aud": syntheticCognitoClientID, "token_use": "id",
-		"iat": issuedAt.Unix(), "auth_time": issuedAt.Unix(), "exp": issuedAt.Add(time.Hour).Unix(),
+		"iss": p.server.URL + "/pool", "sub": grantSubject(grant), "aud": syntheticCognitoClientID, "token_use": "id",
+		"iat": issuedAt.Unix(), "auth_time": issuedAt.Add(-grant.authAge).Unix(), "exp": issuedAt.Add(time.Hour).Unix(),
 	}
 	if len(grant.groups) > 0 {
 		claims["cognito:groups"] = grant.groups

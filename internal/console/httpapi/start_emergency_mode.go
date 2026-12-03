@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/misterkafkagod/Kafka3O-Gateway/internal/authorization"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/emergency"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/identity"
 	"github.com/misterkafkagod/Kafka3O-Gateway/internal/console/session"
@@ -34,52 +33,13 @@ func (a *SessionAPI) startEmergencyMode(w http.ResponseWriter, r *http.Request) 
 		a.writeRequestError(w, err)
 		return
 	}
-	cluster, role, ok := a.emergencyCluster(w, r, token, binding)
-	if !ok {
+	request, ok := a.newEmergencyRequest(w, r, principal, token, binding)
+	if !ok || !a.emergencyAllowed(w, r, principal, request, body.Reason) {
 		return
 	}
-	method := emergency.MethodPassword
 	if principal.Source == session.SourceCognito {
-		method = emergency.MethodCognito
-	}
-	deny := func(status int, code, title string) {
-		operationID, err := identity.NewOperationID(a.emergencyRandom)
-		if err == nil {
-			err = a.emergencyModes.RecordEmergencyDenial(r.Context(), emergency.Denial{
-				ClusterID: cluster.ID, Environment: string(cluster.Environment), ActorID: principal.AccountID, Source: string(principal.Source),
-				Method: method, Reason: auditableReason(body.Reason), Code: code, OperationID: operationID, At: a.emergencyNow(),
-			})
-		}
-		if err != nil {
-			a.writeUnavailable(w, "emergency_denial_audit", err)
-			return
-		}
-		a.writeProblem(w, status, code, title)
-	}
-	switch {
-	case cluster.Environment != authorization.EnvironmentProduction:
-		a.writeProblem(w, http.StatusConflict, "not_production", "Emergency mode applies only to Production clusters")
-		return
-	case role != authorization.RoleAdmin:
-		deny(http.StatusForbidden, "production_admin_required", "Only an ADMIN of this cluster can enable emergency mode")
-		return
-	case !emergency.ValidReason(body.Reason):
-		a.writeProblem(w, http.StatusBadRequest, "invalid_change_reason", "Invalid change reason")
-		return
-	case principal.Source == session.SourceCognito:
 		a.writeProblem(w, http.StatusBadRequest, "cognito_reauthentication_required", "Confirm your identity with Cognito")
 		return
-	}
-	active, err := a.emergencyModes.ActiveEmergencyModes(r.Context(), principal.SessionID, a.emergencyNow())
-	if err != nil {
-		a.writeUnavailable(w, "emergency_modes", err)
-		return
-	}
-	for _, mode := range active {
-		if mode.ClusterID == cluster.ID {
-			a.writeProblem(w, http.StatusConflict, "emergency_mode_active", "Emergency mode is already on for this cluster")
-			return
-		}
 	}
 	client, err := clientAddress(r)
 	if err != nil {
@@ -93,13 +53,13 @@ func (a *SessionAPI) startEmergencyMode(w http.ResponseWriter, r *http.Request) 
 		a.writeProblem(w, http.StatusTooManyRequests, "authentication_throttled", "Authentication temporarily unavailable")
 		return
 	case errors.Is(err, identity.ErrAuthenticationFailed), err == nil && account.ID != principal.AccountID:
-		deny(http.StatusForbidden, "authentication_failed", "The password is incorrect")
+		request.deny(http.StatusForbidden, "authentication_failed", "The password is incorrect", body.Reason)
 		return
 	case err != nil:
 		a.writeUnavailable(w, "emergency_reauthentication", err)
 		return
 	}
-	a.enableEmergencyMode(w, r, principal, cluster.ID, body.Reason, method)
+	a.enableEmergencyMode(w, r, principal, request.cluster.ID, body.Reason, emergency.MethodPassword)
 }
 
 // enableEmergencyMode stores a mode whose identity confirmation has succeeded and writes the response.
