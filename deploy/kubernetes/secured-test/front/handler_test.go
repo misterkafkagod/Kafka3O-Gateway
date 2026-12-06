@@ -31,7 +31,11 @@ func TestFrontRelaysOnlyTheForwardedOriginAndServesTheUI(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(directory, "index.html"), []byte("<html>ui</html>"), 0o600)
 	_ = os.MkdirAll(filepath.Join(directory, "assets"), 0o700)
 	_ = os.WriteFile(filepath.Join(directory, "assets", "app.js"), []byte("js"), 0o600)
-	handler := newFrontHandler(directory, relay)
+	origins, err := frontOrigins(" https://kafka.example.org ,")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newFrontHandler(directory, relay, origins)
 	do := func(method, path, host, origin string, headers ...string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(`{"x":1}`))
 		request.Host = host
@@ -59,11 +63,20 @@ func TestFrontRelaysOnlyTheForwardedOriginAndServesTheUI(t *testing.T) {
 	}{
 		{"127.0.0.1:5173", "", http.StatusMisdirectedRequest}, {"attacker.example", "", http.StatusMisdirectedRequest},
 		{"localhost:5173", "https://attacker.example", http.StatusForbidden}, {"localhost:5173", "http://localhost:5174", http.StatusForbidden},
+		{"localhost:5173", "https://kafka.example.org", http.StatusForbidden}, {"kafka.example.org", "http://localhost:5173", http.StatusForbidden},
+		{"kafka.example.org", "http://kafka.example.org", http.StatusForbidden}, {"kafka.example.org:443", "", http.StatusMisdirectedRequest},
 	} {
 		seen = nil
 		if response := do("POST", "/api/session/local", tt.host, tt.origin); response.Code != tt.status || seen != nil {
 			t.Fatalf("host=%s origin=%s status=%d relayed=%t", tt.host, tt.origin, response.Code, seen != nil)
 		}
+	}
+	if response := do("POST", "/api/session/local", "kafka.example.org", "https://kafka.example.org"); response.Code != 200 ||
+		seen.Header.Get("Origin") != console.URL || seen.Host != strings.TrimPrefix(console.URL, "https://") {
+		t.Fatalf("public origin relay = %d", response.Code)
+	}
+	if response := do("GET", "/", "kafka.example.org", ""); response.Code != 200 || response.Body.String() != "<html>ui</html>" {
+		t.Fatalf("public origin UI = %d", response.Code)
 	}
 	if response := do("GET", "/api/redirect", "localhost:5173", ""); response.Code != http.StatusBadGateway {
 		t.Fatalf("redirecting Console = %d", response.Code)
@@ -88,7 +101,7 @@ func TestFrontRelaysOnlyTheForwardedOriginAndServesTheUI(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "http://localhost:5173/api/session", nil)
 	request.Host = "localhost:5173"
-	newFrontHandler(directory, untrusted).ServeHTTP(recorder, request)
+	newFrontHandler(directory, untrusted, origins).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusBadGateway {
 		t.Fatalf("a Console with an unverifiable certificate was trusted: %d", recorder.Code)
 	}

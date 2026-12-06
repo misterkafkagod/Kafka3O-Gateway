@@ -180,6 +180,13 @@ spec:
         - name: front
           image: apache/kafka:4.3.1
           command: ["/opt/kafka3o/kafka3o-secured-front", "/srv/kafka3o-ui", "https://127.0.0.1:8443", "/run/pki-ca/ca.crt"]
+          env:
+            # Listens on the pod IP too, so the kafka3o-ui Service (service.yaml) reaches it; port-forward still works.
+            - { name: KAFKA3O_FRONT_LISTEN, value: ":5173" }
+            # Extra HTTPS origins for a reverse proxy, from the optional ConfigMap kafka3o-front-public that deploy.sh
+            # never overwrites; absent, only http://localhost:5173 is accepted.
+            - name: KAFKA3O_FRONT_PUBLIC_ORIGINS
+              valueFrom: { configMapKeyRef: { name: kafka3o-front-public, key: origins, optional: true } }
           ports:
             - { containerPort: 5173, name: ui }
           securityContext: *restricted

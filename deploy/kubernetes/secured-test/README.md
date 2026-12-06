@@ -94,3 +94,26 @@ returns the browser to `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`, the forwarded front at
 
 Deleting the Secret and restarting turns Cognito off again; local sign-in is
 unaffected throughout.
+
+## Public host name
+
+The front also listens on the pod IP, behind the Service `kafka3o-ui`
+(`service.yaml`, NodePort `30573` on eksd-01, applied by `deploy.sh`). It selects
+only `app.kubernetes.io/name: kafka3o-manual`, so it survives redeploys. Plain
+HTTP: put a TLS reverse proxy in front of it that keeps the Host header.
+
+The front refuses every Host except `localhost:5173` and the HTTPS origins listed
+in the optional ConfigMap `kafka3o-front-public`, which `deploy.sh` never
+overwrites:
+
+```bash
+kubectl -n kafka3o-test-clusters create configmap kafka3o-front-public \
+  --from-literal=origins=https://kafka.example.org --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n kafka3o-test-clusters rollout restart deploy/kafka3o-manual
+```
+
+Cognito returns to the one `KAFKA3O_CONSOLE_PUBLIC_ORIGIN` (`http://localhost:5173`
+in `deployment.yaml`); to use Cognito on the public name, change it and register
+`https://<name>/auth/cognito/callback` on the app client. Local sign-in works on
+every accepted origin. The Console sees every request coming from the front, so
+its sign-in throttling applies to all clients together.

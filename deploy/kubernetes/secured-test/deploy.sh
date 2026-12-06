@@ -47,7 +47,7 @@ else
 fi
 
 echo "applying storage, configuration and the secured deployment"
-scp -q -o BatchMode=yes "$here/storage.yaml" "$here/clusters.json" "$here/prepare-service-pki.sh" "$build/site.tar.gz" "$host:/tmp/"
+scp -q -o BatchMode=yes "$here/storage.yaml" "$here/service.yaml" "$here/clusters.json" "$here/prepare-service-pki.sh" "$build/site.tar.gz" "$host:/tmp/"
 ui_hash="$(shasum -a 256 "$build/site.tar.gz" | cut -c1-12)"
 sed -e "s#__BIN_DIR__#$bin_dir#g" -e "s#__UI_HASH__#$ui_hash#g" "$here/deployment.yaml" | ssh -o BatchMode=yes "$host" "cat > /tmp/kafka3o-secured-deployment.yaml"
 ssh -o BatchMode=yes "$host" "set -e
@@ -63,6 +63,7 @@ ssh -o BatchMode=yes "$host" "set -e
   kubectl -n kafka3o-test-clusters create configmap kafka3o-secured-config --from-file=clusters.json --from-file=prepare-service-pki.sh --dry-run=client -o yaml | kubectl apply -f -
   kubectl -n kafka3o-test-clusters create configmap kafka3o-secured-ui --from-file=site.tar.gz --dry-run=client -o yaml | kubectl apply -f -
   kubectl replace -f kafka3o-secured-deployment.yaml
-  rm -f storage.yaml clusters.json prepare-service-pki.sh site.tar.gz kafka3o-secured-deployment.yaml
+  kubectl apply -f service.yaml
+  rm -f storage.yaml service.yaml clusters.json prepare-service-pki.sh site.tar.gz kafka3o-secured-deployment.yaml
   kubectl -n kafka3o-test-clusters rollout status deploy/kafka3o-manual --timeout=300s"
 echo "secured deployment applied ($bin_dir)"

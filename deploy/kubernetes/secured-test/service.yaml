@@ -1,0 +1,19 @@
+# Stable endpoint for the secured UI front. It selects only the app name, not the per-run label, so it keeps
+# pointing at the pod across redeploys. NodePort 30573 on eksd-01 is what a reverse proxy (for example over
+# Tailscale) targets; the front still accepts only the hosts and origins it is configured for.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka3o-ui
+  namespace: kafka3o-test-clusters
+  labels:
+    app.kubernetes.io/name: kafka3o-ui
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: kafka3o-manual
+  ports:
+    - name: ui
+      port: 5173
+      targetPort: ui
+      nodePort: 30573

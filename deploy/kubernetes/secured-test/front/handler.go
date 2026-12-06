@@ -57,17 +57,19 @@ func newConsoleRelay(consoleOrigin string, roots *x509.CertPool) (*httputil.Reve
 	}, nil
 }
 
-// newFrontHandler serves the secured UI and relays /api to the Console for the forwarded loopback origin only.
-func newFrontHandler(directory string, relay http.Handler) http.Handler {
+// newFrontHandler serves the secured UI and relays /api to the Console for the accepted origins only (see
+// frontOrigins): the Host must be one of them, and a browser Origin must be the one paired with that Host.
+func newFrontHandler(directory string, relay http.Handler, origins map[string]string) http.Handler {
 	files := http.FileServer(http.Dir(directory))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if r.Host != browserHost {
+		allowedOrigin, ok := origins[r.Host]
+		if !ok {
 			http.Error(w, "unexpected host", http.StatusMisdirectedRequest)
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" && origin != browserOrigin {
+		if origin := r.Header.Get("Origin"); origin != "" && origin != allowedOrigin {
 			http.Error(w, "unexpected origin", http.StatusForbidden)
 			return
 		}

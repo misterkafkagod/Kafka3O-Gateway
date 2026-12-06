@@ -11,9 +11,9 @@ Secret, and nothing below prints one.
 
 One pod (Deployment `kafka3o-manual`, `replicas: 1`, `strategy: Recreate`) with these containers:
 
-| Container | Listens on (pod loopback only) | Role |
+| Container | Listens on | Role |
 |---|---|---|
-| `front` | `127.0.0.1:5173` HTTP | Serves the UI and relays `/api` to the Console |
+| `front` | `:5173` HTTP (pod IP and loopback; Service `kafka3o-ui`, NodePort 30573) | Serves the UI and relays `/api` to the Console |
 | `console` | `127.0.0.1:8443` HTTPS, `127.0.0.1:9443` mTLS | Sign-in, roles, cluster classification, emergency mode, audit; SQLite on a persistent volume |
 | one `gateway-*` per Kafka cluster | `127.0.0.1:8081`, `8082`, … HTTPS | Talks to one Kafka cluster; accepts only the Console |
 
@@ -24,10 +24,10 @@ The init containers do three things:
 
 ### Limits of this layout
 
-- **Access is only through `kubectl port-forward`.** The front accepts only the host `localhost:5173` and the origin
-  `http://localhost:5173` (hard-coded in `front/handler.go`), and the Console listens only on loopback. Reaching
-  Kafka3O through an Ingress or load balancer on a real host name needs a code change to the front and an HTTPS
-  `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`. That is not supported yet.
+- **Host names must be listed.** The front always accepts `http://localhost:5173` (port-forward) and, in addition,
+  the HTTPS origins in the optional ConfigMap `kafka3o-front-public` (key `origins`, comma-separated); any other
+  Host is refused. TLS ends at the reverse proxy, which must keep the Host header. Cognito returns to the single
+  `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`, so Cognito sign-in works on one origin at a time.
 - **`deploy.sh` targets `eksd-01`.** It copies the binaries over SSH to a hostPath on the node, and the namespace is
   fixed in the scripts. Section 4 lists what to change.
 
