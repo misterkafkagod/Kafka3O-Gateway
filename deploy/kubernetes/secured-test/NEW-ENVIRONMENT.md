@@ -147,7 +147,7 @@ Create the Secret without the password reaching your shell history or the screen
 
 ```bash
 read -rsp "Bootstrap password: " pw; echo
-secret="$(head -c 32 /dev/urandom | base64 | tr -d '=+/\n')"
+secret="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"   # 43 characters of unpadded base64url
 dir="$(mktemp -d)"; umask 077
 printf '%s' "$secret" > "$dir/secret"
 printf '%s\n%s\n%s' "$secret" admin "$pw" > "$dir/input"
