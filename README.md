@@ -94,7 +94,7 @@ Gateway directly, and a change that the Console refuses never reaches Kafka.
 
 ## Build and test
 
-Requires Go 1.27.4.
+Requires Go 1.26.12 (the version the delivery pipeline accepts; Go 1.26 security support ends when Go 1.28 is released, expected February 2027).
 
 ```bash
 go build -o gateway ./cmd/gateway

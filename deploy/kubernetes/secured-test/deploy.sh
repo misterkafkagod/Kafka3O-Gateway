@@ -6,6 +6,18 @@ host="${1:-john@192.168.1.109}"
 here="$(cd "$(dirname "$0")" && pwd)"
 gateway_repo="$(cd "$here/../../.." && pwd)"
 ui_repo="${KAFKA3O_UI_DIR:-$(cd "$gateway_repo/../Kafka3O-UI" && pwd)}"
+
+# The delivery pipeline accepts only Go 1.26.12, so nothing is built or sent to the node with any other toolchain.
+require_pipeline_go() {
+  local version
+  version="$(cd "$gateway_repo" && go env GOVERSION)"
+  if [ "$version" != "go1.26.12" ]; then
+    echo "deploy.sh needs Go go1.26.12 (the pipeline's version); this toolchain is $version" >&2
+    exit 1
+  fi
+}
+require_pipeline_go
+
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
 
