@@ -26,8 +26,10 @@ The init containers do three things:
 
 - **Host names must be listed.** The front always accepts `http://localhost:5173` (port-forward) and, in addition,
   the HTTPS origins in the optional ConfigMap `kafka3o-front-public` (key `origins`, comma-separated); any other
-  Host is refused. TLS ends at the reverse proxy, which must keep the Host header. Cognito returns to the single
-  `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`, so Cognito sign-in works on one origin at a time.
+  Host is refused. TLS ends at the reverse proxy, which must keep the Host header. From M26 P138 the UI server
+  serves the NodePort over HTTPS only: the proxy must connect with HTTPS and verify the certificate and the host
+  name against the UI CA certificate from `prepare-ui-tls.sh` (README, "TLS from the reverse proxy to the pod").
+  Cognito returns to the single `KAFKA3O_CONSOLE_PUBLIC_ORIGIN`, so Cognito sign-in works on one origin at a time.
 - **`deploy.sh` targets `eksd-01`.** It copies the binaries over SSH to a hostPath on the node, and the namespace is
   fixed in the scripts. Section 4 lists what to change.
 
@@ -132,6 +134,7 @@ Create these in your namespace before the first deployment:
 | `kafka3o-metrics-token` | `token` | Only with metrics | Bearer token for `/metrics` (`deploy.sh` creates it if missing) |
 | `kafka3o-backup-read` | `access-key`, `secret-key` | Optional | Read-only S3 identity for listing backups |
 | `kafka3o-console-cognito` | `KAFKA3O_CONSOLE_COGNITO_*` (section 7) | Optional | Cognito sign-in; without it, only local sign-in is offered |
+| `kafka3o-ui-tls` | `tls.crt`, `tls.key`, `ca.crt` | From M26 P138 | The UI server's certificate for the NodePort; made by `prepare-ui-tls.sh` on the node, which keeps the UI CA key in `~/kafka3o-ui-ca` |
 
 `deploy.sh` also creates two ConfigMaps from the files: `kafka3o-secured-config` (from `clusters.json` and
 `prepare-service-pki.sh`) and `kafka3o-secured-ui` (the UI as `site.tar.gz`).

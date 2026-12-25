@@ -112,6 +112,40 @@ kubectl -n kafka3o-test-clusters create configmap kafka3o-front-public \
 kubectl -n kafka3o-test-clusters rollout restart deploy/kafka3o-manual
 ```
 
+### TLS from the reverse proxy to the pod (M26)
+
+The Go UI server that replaces the front (M26 P138) serves the NodePort over
+HTTPS only. Its certificate is in the Secret `kafka3o-ui-tls` (keys `tls.crt`,
+`tls.key`, `ca.crt`), made once by `prepare-ui-tls.sh`. Run it on the node after
+`kafka3o-front-public` lists the public names:
+
+```bash
+./prepare-ui-tls.sh
+```
+
+- It creates a dedicated UI CA in `~/kafka3o-ui-ca` (mode 0700) on first use and
+  reuses it later. The CA key stays there; only the CA certificate goes into the
+  Secret.
+- The server certificate (ECDSA P-256, `serverAuth` only, 365 days) names the
+  Service `kafka3o-ui` and each host in `kafka3o-front-public`.
+- An existing Secret is never changed. To renew, or after adding a public name,
+  delete the Secret, run the script again and restart the deployment.
+
+The reverse proxy must connect with HTTPS and check both the certificate and the
+name, against the CA certificate the script prints, for example in nginx:
+
+```nginx
+proxy_pass https://<node>:30573;
+proxy_ssl_verify on;
+proxy_ssl_trusted_certificate /etc/nginx/kafka3o-ui-ca.crt;
+proxy_ssl_server_name on;
+proxy_ssl_name $host;
+proxy_set_header Host $host;
+```
+
+To check from the node:
+`curl --cacert ~/kafka3o-ui-ca/ca.crt --resolve <public-name>:30573:127.0.0.1 -sI https://<public-name>:30573/`.
+
 Cognito returns to the one `KAFKA3O_CONSOLE_PUBLIC_ORIGIN` (`http://localhost:5173`
 in `deployment.yaml`); to use Cognito on the public name, change it and register
 `https://<name>/auth/cognito/callback` on the app client. Local sign-in works on
