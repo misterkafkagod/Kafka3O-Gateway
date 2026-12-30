@@ -169,7 +169,7 @@ func main() {
 	}()
 	var metricsServer *http.Server
 	if cfg.Metrics.Listen != "" {
-		metricsServer = newMetricsHTTPServer(cfg.Metrics.Listen, httpapi.NewPrometheusHandler(getMetrics), cfg.Metrics.Token, certificate)
+		metricsServer = newMetricsHTTPServer(cfg.Metrics.Listen, httpapi.NewPrometheusHandler(getMetrics, cfg.Metrics.Partitions), cfg.Metrics.Token, certificate)
 		go func() {
 			logger.Info("metrics listening with TLS", "addr", cfg.Metrics.Listen)
 			if err := metricsServer.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {

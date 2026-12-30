@@ -24,6 +24,13 @@ kafka:
     # Leave blank for no SASL, or use PLAIN, SCRAM-SHA-256, or SCRAM-SHA-512.
     mechanism: ""
     username: ""
+metrics:
+  # Optional Prometheus listener (TLS, GET /metrics only); empty means off. It needs KAFKA3O_METRICS_TOKEN
+  # in the environment (at least 32 characters).
+  listen: ""
+  # Offsets and lag per partition: one series per topic partition, plus two per consumer group and partition it
+  # reads. On by default; set to false if a very large cluster makes too many series.
+  partitions: true
 # Set KAFKA3O_GATEWAY_TOKEN in the environment to a securely generated bearer
 # token of at least 32 characters. Do not put the token in this file.
 # For SASL, set KAFKA3O_KAFKA_SASL_PASSWORD in the environment; never put the

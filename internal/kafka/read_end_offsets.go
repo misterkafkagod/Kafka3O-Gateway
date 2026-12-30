@@ -1,6 +1,7 @@
 package kafka
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math/big"
@@ -34,23 +35,28 @@ func (r readEndOffsets) Execute(ctx context.Context, topics []string) ([]metrics
 	}
 	sums := map[string]*big.Int{}
 	failures := map[string]string{}
+	partitions := map[string][]metrics.PartitionEndOffset{}
 	listed.Each(func(offset kadm.ListedOffset) {
 		if offset.Err != nil {
 			failures[offset.Topic] = fmt.Sprintf("partition %d: %v", offset.Partition, offset.Err)
 			return
 		}
+		partitions[offset.Topic] = append(partitions[offset.Topic], metrics.PartitionEndOffset{Partition: offset.Partition, EndOffset: offset.Offset})
 		if sums[offset.Topic] == nil {
 			sums[offset.Topic] = new(big.Int)
 		}
 		sums[offset.Topic].Add(sums[offset.Topic], big.NewInt(offset.Offset))
 	})
+	for _, offsets := range partitions {
+		slices.SortFunc(offsets, func(a, b metrics.PartitionEndOffset) int { return cmp.Compare(a.Partition, b.Partition) })
+	}
 	result := make([]metrics.TopicEndOffset, 0, len(topics))
 	for _, topic := range topics {
 		switch {
 		case failures[topic] != "":
-			result = append(result, metrics.TopicEndOffset{Topic: topic, Error: failures[topic]})
+			result = append(result, metrics.TopicEndOffset{Topic: topic, Error: failures[topic], Partitions: partitions[topic]})
 		case sums[topic] != nil:
-			result = append(result, metrics.TopicEndOffset{Topic: topic, EndOffset: sums[topic].String()})
+			result = append(result, metrics.TopicEndOffset{Topic: topic, EndOffset: sums[topic].String(), Partitions: partitions[topic]})
 		default:
 			result = append(result, metrics.TopicEndOffset{Topic: topic, Error: "no end offsets were reported"})
 		}

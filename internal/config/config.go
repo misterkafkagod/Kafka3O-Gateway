@@ -16,6 +16,8 @@ type Config struct {
 // MetricsConfig optionally starts a second TLS listener that serves only Prometheus metrics; empty Listen means off.
 type MetricsConfig struct {
 	Listen string `koanf:"listen"`
+	// Partitions adds offsets and lag per partition (on by default); turn it off when they make too many series.
+	Partitions bool `koanf:"partitions"`
 	// Token comes only from KAFKA3O_METRICS_TOKEN; scrapers send it as a bearer token.
 	Token string `koanf:"-"`
 }

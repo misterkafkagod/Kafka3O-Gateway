@@ -28,6 +28,7 @@ func TestLoadConfig_AppliesDefaults(t *testing.T) {
 		HTTP:    HTTPConfig{Listen: ":8080"},
 		Kafka:   KafkaConfig{Brokers: []string{"localhost:9092"}, Timeout: 3 * time.Second},
 		Connect: ConnectConfig{OffsetsTopic: "kafka3o-connect-offsets"},
+		Metrics: MetricsConfig{Partitions: true},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Errorf("config mismatch (-want +got):\n%s", diff)
@@ -51,6 +52,7 @@ kafka:
 		HTTP:    HTTPConfig{Listen: ":9000", CORS: CORSConfig{AllowedOrigins: []string{"http://localhost:5173"}}},
 		Kafka:   KafkaConfig{Brokers: []string{"a:9092", "b:9092"}, Timeout: 2 * time.Second},
 		Connect: ConnectConfig{OffsetsTopic: "kafka3o-connect-offsets"},
+		Metrics: MetricsConfig{Partitions: true},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Errorf("config mismatch (-want +got):\n%s", diff)
@@ -186,7 +188,7 @@ func TestLoadConfig_ReadsOptionalBackupSettings(t *testing.T) {
 func TestLoadConfig_ReadsTheOptionalMetricsListener(t *testing.T) {
 	yamlPath := writeYAML(t, "kafka:\n  brokers: [\"localhost:9092\"]\n")
 	cfg, err := LoadConfig(yamlPath)
-	if err != nil || cfg.Metrics != (MetricsConfig{}) {
+	if err != nil || cfg.Metrics != (MetricsConfig{Partitions: true}) {
 		t.Fatalf("metrics = %+v, %v", cfg.Metrics, err)
 	}
 	t.Setenv("KAFKA3O_METRICS__LISTEN", ":9464")
@@ -200,8 +202,15 @@ func TestLoadConfig_ReadsTheOptionalMetricsListener(t *testing.T) {
 	token := strings.Repeat("m", 32)
 	t.Setenv("KAFKA3O_METRICS_TOKEN", token)
 	cfg, err = LoadConfig(yamlPath)
-	if err != nil || cfg.Metrics != (MetricsConfig{Listen: ":9464", Token: token}) {
+	if err != nil || cfg.Metrics != (MetricsConfig{Listen: ":9464", Partitions: true, Token: token}) {
 		t.Fatalf("metrics = %+v, %v", cfg.Metrics, err)
+	}
+	if cfg, err := LoadConfig(writeYAML(t, "kafka:\n  brokers: [\"localhost:9092\"]\nmetrics:\n  partitions: false\n")); err != nil || cfg.Metrics.Partitions {
+		t.Fatalf("partition metrics were not turned off in the file: %+v, %v", cfg.Metrics, err)
+	}
+	t.Setenv("KAFKA3O_METRICS__PARTITIONS", "false")
+	if cfg, err := LoadConfig(yamlPath); err != nil || cfg.Metrics.Partitions {
+		t.Fatalf("partition metrics were not turned off by the environment: %+v, %v", cfg.Metrics, err)
 	}
 	if _, err := LoadConfig(writeYAML(t, "kafka:\n  brokers: [\"localhost:9092\"]\nmetrics:\n  token: x\n")); err == nil {
 		t.Fatal("a metrics token in the config file was accepted")

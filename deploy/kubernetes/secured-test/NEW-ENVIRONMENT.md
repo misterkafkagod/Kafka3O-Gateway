@@ -263,6 +263,7 @@ Two things can get in the way:
 | `KAFKA3O_BACKUP__S3ENDPOINT`, `__BUCKET`, `__REGION`, `__PREFIX` | Optional: S3 backup storage |
 | `KAFKA3O_BACKUP_S3_ACCESS_KEY`, `KAFKA3O_BACKUP_S3_SECRET_KEY` | Optional: from `kafka3o-backup-read` |
 | `KAFKA3O_METRICS__LISTEN`, `KAFKA3O_METRICS_TOKEN` | Optional: Prometheus listener and its token |
+| `KAFKA3O_METRICS__PARTITIONS` | Optional: `false` leaves offsets and lag per partition out of Prometheus (default `true`) |
 
 ### UI build
 

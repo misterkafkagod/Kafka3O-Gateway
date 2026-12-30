@@ -14,7 +14,7 @@ func SummarizeConsumerGroups(consumerGroups []groups.ConsumerGroup) Groups {
 	states := map[string]int{}
 	for _, group := range consumerGroups {
 		states[group.State]++
-		entry := GroupLag{Group: group.ID, State: group.State, Members: len(group.Members), Error: group.Error}
+		entry := GroupLag{Group: group.ID, State: group.State, Members: len(group.Members), Error: group.Error, Partitions: group.Partitions}
 		total, largest, known := new(big.Int), new(big.Int), false
 		for _, partition := range group.Partitions {
 			lag, ok := new(big.Int), partition.Lag != nil

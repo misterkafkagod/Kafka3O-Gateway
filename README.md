@@ -59,7 +59,8 @@ Gateway directly, and a change that the Console refuses never reaches Kafka.
   restore uses the transform in [`connect-plugins/kafka3o-restore-transform`](connect-plugins/kafka3o-restore-transform/).
 - **Metrics:** reported by Kafka itself: disk use, partition health, topic sizes, throughput, consumer
   lag, leader balance, and Connect and backup health. Available as JSON for the UI, and optionally on a
-  separate Prometheus `/metrics` listener that needs its own token.
+  separate Prometheus `/metrics` listener that needs its own token. Prometheus also gets offsets and lag per
+  partition; `metrics.partitions: false` turns those off.
 - **Kafka security:** plaintext, or verified TLS 1.2+ with SASL PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512.
 - **Honest outcomes:** a change reports whether it succeeded, failed, or may have been applied.
 

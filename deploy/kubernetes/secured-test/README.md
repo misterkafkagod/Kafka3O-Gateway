@@ -73,6 +73,20 @@ inside the pod, at `/metrics` only. Scrapers send the token from the Secret
 it. Kafka B has no metrics listener. Without a Prometheus server on EKS-D, the
 endpoint is checked with `curl` through a port-forward.
 
+Offsets and lag per partition are on by default:
+
+| Metric | Labels | Written |
+|---|---|---|
+| `kafka3o_consumer_group_partition_lag` | `group`, `topic`, `partition` | When the lag is known |
+| `kafka3o_consumer_group_partition_committed_offset` | `group`, `topic`, `partition` | When the group has a valid commit |
+| `kafka3o_consumer_group_partition_lag_unknown` | `group`, `topic`, `partition`, `reason` | Always 1, only when the lag is not known |
+| `kafka3o_topic_partition_end_offset` | `topic`, `partition` | For every partition Kafka answered |
+
+`reason="out_of_range"` means the committed offset is no longer in the log, for
+example because retention deleted messages the group had not read: alert on it.
+`no_commit` means the group never committed there; `unavailable` means Kafka did
+not answer. Set `KAFKA3O_METRICS__PARTITIONS=false` to turn all four off.
+
 ## Cognito sign-in (M24)
 
 Cognito is off until the optional Secret `kafka3o-console-cognito` exists. The

@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/twmb/franz-go/pkg/kadm"
@@ -32,16 +33,16 @@ func TestReadEndOffsets_SumsPartitionsBeyondTheSafeIntegerRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []metrics.TopicEndOffset{
-		{Topic: "audit", EndOffset: "4"},
+		{Topic: "audit", EndOffset: "4", Partitions: []metrics.PartitionEndOffset{{EndOffset: 4}}},
 		{Topic: "gone", Error: "no end offsets were reported"},
-		{Topic: "orders", EndOffset: "18014398509481986"},
-		{Topic: "payments", Error: "partition 1: NOT_LEADER_OR_FOLLOWER"},
+		{Topic: "orders", EndOffset: "18014398509481986", Partitions: []metrics.PartitionEndOffset{{EndOffset: 9007199254740993}, {Partition: 1, EndOffset: 9007199254740993}}},
+		{Topic: "payments", Error: "partition 1: NOT_LEADER_OR_FOLLOWER", Partitions: []metrics.PartitionEndOffset{{EndOffset: 1}}},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if !reflect.DeepEqual(got[i], want[i]) {
 			t.Fatalf("got[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}

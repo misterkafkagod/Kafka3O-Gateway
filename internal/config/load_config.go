@@ -40,8 +40,9 @@ func LoadConfig(path string) (Config, error) {
 	}
 
 	cfg := Config{
-		HTTP:  HTTPConfig{Listen: ":8080"},
-		Kafka: KafkaConfig{Timeout: 3 * time.Second}, // below the UI's 5 s gateway timeout
+		HTTP:    HTTPConfig{Listen: ":8080"},
+		Kafka:   KafkaConfig{Timeout: 3 * time.Second}, // below the UI's 5 s gateway timeout
+		Metrics: MetricsConfig{Partitions: true},
 	}
 	err := k.UnmarshalWithConf("", &cfg, koanf.UnmarshalConf{
 		Tag: "koanf",

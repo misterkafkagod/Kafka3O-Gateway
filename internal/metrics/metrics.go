@@ -1,6 +1,10 @@
 package metrics
 
-import "time"
+import (
+	"time"
+
+	"github.com/misterkafkagod/Kafka3O-Gateway/internal/groups"
+)
 
 // ClusterMetrics is what Kafka itself reports about the cluster at ReadAt; each section carries its own error
 // instead of values when Kafka could not answer it.
@@ -82,6 +86,14 @@ type TopicEndOffset struct {
 	Topic     string `json:"topic"`
 	EndOffset string `json:"endOffset,omitempty"`
 	Error     string `json:"error,omitempty"`
+	// Partitions are the end offsets Kafka reported per partition, also when another partition failed; they feed the
+	// per-partition Prometheus metrics and are not sent.
+	Partitions []PartitionEndOffset `json:"-"`
+}
+
+type PartitionEndOffset struct {
+	Partition int32
+	EndOffset int64
 }
 
 // Quorum is the KRaft controller quorum as DescribeQuorum reports it. LeaderID is nil when no leader is known.
@@ -141,6 +153,8 @@ type GroupLag struct {
 	MaxPartitionLag   *string `json:"maxPartitionLag"`
 	UnknownPartitions int     `json:"unknownPartitions"`
 	Error             string  `json:"error,omitempty"`
+	// Partitions are the group's offsets as read; they feed the per-partition Prometheus metrics and are not sent.
+	Partitions []groups.ConsumerGroupPartition `json:"-"`
 }
 
 // Connect counts the cluster's Kafka Connect connectors and tasks by state, as Connect reports them, and lists what
